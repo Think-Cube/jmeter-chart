@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "jmeter.serverName" . }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  serviceName: {{ include "jmeter.serverName" . }}
+  replicas: {{ .Values.server.replicaCount }}
+  # Servers are interchangeable, so they start together instead of one after another.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "jmeter.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        {{- include "jmeter.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+        {{- with .Values.server.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/plan: {{ include (print $.Template.BasePath "/plan-configmap.yaml") . | sha256sum }}
+        {{- with .Values.server.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "jmeter.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: jmeter-server
+          image: {{ include "jmeter.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - jmeter-server
+          args:
+            # The controller calls back to the address each server announces, so it must be the pod IP.
+            - -Djava.rmi.server.hostname=$(POD_IP)
+            {{- range .Values.server.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            {{- include "jmeter.podIPEnv" . | nindent 12 }}
+            {{- with .Values.server.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: rmi-registry
+              containerPort: 1099
+              protocol: TCP
+            - name: rmi-objects
+              containerPort: 50000
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: rmi-registry
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: rmi-registry
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.server.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            {{- include "jmeter.scratchMounts" . | nindent 12 }}
+            # Servers read data files such as CSVs from the same path as the controller.
+            - name: plan
+              mountPath: /plan
+              readOnly: true
+      volumes:
+        {{- include "jmeter.scratchVolumes" . | nindent 8 }}
+        - name: plan
+          configMap:
+            name: {{ include "jmeter.planConfigMap" . }}
+      {{- with .Values.server.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

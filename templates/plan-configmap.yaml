@@ -1,0 +1,15 @@
+{{- if not .Values.testPlan.existingConfigMap }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "jmeter.planConfigMap" . }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+data:
+  {{ .Values.testPlan.file }}: |
+    {{- default (.Files.Get "files/sample.jmx") .Values.testPlan.content | nindent 4 }}
+  {{- range $name, $content := .Values.testPlan.extraFiles }}
+  {{ $name }}: |
+    {{- $content | nindent 4 }}
+  {{- end }}
+{{- end }}

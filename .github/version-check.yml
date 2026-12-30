@@ -1,0 +1,8 @@
+# Versions Dependabot does not track; checked weekly by .github/workflows/version-check.yml.
+checks:
+  - name: jmeter image
+    file: values.yaml
+    path: .image.tag
+    source: github-release
+    repository: Think-Cube/docker-jmeter
+    note: Also update appVersion to the image's JMeter version and the artifacthub.io/images annotation in Chart.yaml, and bump the chart version.

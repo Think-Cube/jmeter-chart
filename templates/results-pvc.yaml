@@ -1,0 +1,22 @@
+{{- if and .Values.controller.enabled .Values.results.persistence.enabled (not .Values.results.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "jmeter.resultsClaim" . }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+    app.kubernetes.io/component: results
+  {{- if .Values.results.persistence.keepOnUninstall }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
+spec:
+  accessModes:
+    {{- toYaml .Values.results.persistence.accessModes | nindent 4 }}
+  {{- with .Values.results.persistence.storageClass }}
+  storageClassName: {{ ternary "" . (eq . "-") | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.results.persistence.size }}
+{{- end }}

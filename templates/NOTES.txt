@@ -1,0 +1,24 @@
+JMeter {{ .Chart.AppVersion }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }} with {{ .Values.server.replicaCount }} {{ ternary "server" "servers" (eq (int .Values.server.replicaCount) 1) }}.
+{{- if .Values.controller.enabled }}
+
+This revision runs the plan once. Follow it with:
+
+  kubectl --namespace {{ .Release.Namespace }} logs --follow job/{{ printf "%s-controller-r%d" (include "jmeter.fullname" . | trunc 40 | trimSuffix "-") (int .Release.Revision) }}
+
+Run it again with `helm upgrade {{ .Release.Name }} ... --reuse-values`.
+{{- if .Values.results.persistence.enabled }}
+Results{{ if .Values.controller.report }} and the HTML report{{ end }} are kept in PersistentVolumeClaim {{ include "jmeter.resultsClaim" . }}, one directory per run; the README shows how to copy them.
+{{- else }}
+
+WARNING: results persistence is disabled, so results.jtl{{ if .Values.controller.report }} and the HTML report are{{ else }} is{{ end }} lost with the controller pod. Only the summary in its log remains.
+{{- end }}
+{{- else }}
+
+The controller is disabled. Run a test against the servers from a pod in this namespace:
+
+  jmeter -n -t plan.jmx -R {{ include "jmeter.remoteHosts" . }} -Djava.rmi.server.hostname=<pod IP>
+{{- if .Values.networkPolicy.enabled }}
+
+The network policy only lets pods with the labels app.kubernetes.io/name={{ include "jmeter.name" . }}, app.kubernetes.io/instance={{ .Release.Name }} and app.kubernetes.io/component=controller reach the servers.
+{{- end }}
+{{- end }}

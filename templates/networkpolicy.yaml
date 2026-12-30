@@ -1,0 +1,72 @@
+{{- if .Values.networkPolicy.enabled }}
+{{/* RMI runs without TLS, so only the controller and helm test may reach the servers, and only the servers may send results back. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "jmeter.serverName" . }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "jmeter.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - {{ include "jmeter.name" . }}
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - {{ .Release.Name }}
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  - controller
+                  - test
+      ports:
+        - port: 1099
+          protocol: TCP
+        - port: 50000
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-controller" (include "jmeter.fullname" . | trunc 52 | trimSuffix "-") }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+    app.kubernetes.io/component: controller
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - {{ include "jmeter.name" . }}
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - {{ .Release.Name }}
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - controller
+          - test
+  policyTypes:
+    - Ingress
+  # The controller receives results and engine callbacks on more than one RMI port, so any port is allowed, but only from the servers.
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "jmeter.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: server
+{{- end }}

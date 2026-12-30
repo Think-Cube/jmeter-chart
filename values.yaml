@@ -1,0 +1,138 @@
+# -- Override the chart name used in resource names
+nameOverride: ""
+# -- Override the full resource name prefix
+fullnameOverride: ""
+
+image:
+  # -- Image repository, used by the servers, the controller and `helm test`
+  repository: ghcr.io/think-cube/jmeter
+  # -- Image tag
+  tag: "1.0.0"
+  # -- Image digest, for example `sha256:...`. When set, it is used instead of the tag.
+  digest: ""
+  # -- Image pull policy
+  pullPolicy: IfNotPresent
+
+# -- Secrets for pulling images from private registries
+imagePullSecrets: []
+
+testPlan:
+  # -- JMX test plan. When empty and no existing ConfigMap is set, a sample plan that needs no target system runs.
+  content: ""
+  # -- Extra files next to the plan, such as CSV data, as `name: content`. Refer to them in the plan as `/plan/<name>`.
+  extraFiles: {}
+  # -- Existing ConfigMap with the plan and its files, used instead of `content` and `extraFiles`
+  existingConfigMap: ""
+  # -- File name of the plan in the ConfigMap
+  file: plan.jmx
+  # -- Properties sent to every server with `-G`, read in the plan with `${__P(name,default)}`
+  properties: {}
+
+server:
+  # -- Number of JMeter servers. Each one runs the whole plan, so the load grows with every server.
+  replicaCount: 2
+  # -- Extra arguments for `jmeter-server`, such as `-Jname=value`
+  extraArgs: []
+  # -- Extra environment variables, such as `HEAP` or `JVM_ARGS`
+  extraEnv: []
+  # -- Resources of each server. The JVM heap is 75% of the memory limit.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+  # -- Annotations added to the server pods
+  podAnnotations: {}
+  # -- Labels added to the server pods
+  podLabels: {}
+  # -- Node selector for the server pods
+  nodeSelector: {}
+  # -- Tolerations for the server pods
+  tolerations: []
+  # -- Affinity for the server pods
+  affinity: {}
+  # -- Topology spread constraints for the server pods, for example to put each server on its own node
+  topologySpreadConstraints: []
+
+controller:
+  # -- Run the plan on the servers with a Job on every install and upgrade. Disable it to only run servers and start tests yourself.
+  enabled: true
+  # -- Generate the HTML report next to the results
+  report: true
+  # -- Attempts to reach each server before the test fails, while servers are still starting
+  connectTries: 30
+  # -- Seconds between those attempts
+  connectRetryDelaySeconds: 5
+  # -- Extra arguments for `jmeter`, such as `-Jname=value` for properties of the controller only
+  extraArgs: []
+  # -- Extra environment variables, such as `HEAP` or `JVM_ARGS`
+  extraEnv: []
+  # -- Resources of the controller
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+  # -- Retries of a failed test run
+  backoffLimit: 0
+  # -- Seconds after which a running test is stopped; empty for no limit
+  activeDeadlineSeconds: null
+  # -- Seconds after which a finished Job and its pod are deleted; empty to keep them until the next upgrade
+  ttlSecondsAfterFinished: null
+  # -- Annotations added to the controller pod
+  podAnnotations: {}
+  # -- Labels added to the controller pod
+  podLabels: {}
+  # -- Node selector for the controller pod
+  nodeSelector: {}
+  # -- Tolerations for the controller pod
+  tolerations: []
+  # -- Affinity for the controller pod
+  affinity: {}
+
+results:
+  persistence:
+    # -- Keep results and reports in a PersistentVolumeClaim. When disabled, they are lost with the controller pod and only its log remains.
+    enabled: true
+    # -- Existing claim to use instead of creating one
+    existingClaim: ""
+    # -- Storage class. Empty uses the cluster default; `-` disables dynamic provisioning.
+    storageClass: ""
+    # -- Access modes of the claim
+    accessModes:
+      - ReadWriteOnce
+    # -- Size of the claim
+    size: 2Gi
+    # -- Keep the claim, and the results in it, when the release is uninstalled
+    keepOnUninstall: true
+
+networkPolicy:
+  # -- Allow the RMI ports only between the controller, `helm test` and the servers, because RMI runs without TLS
+  enabled: true
+
+serviceAccount:
+  # -- Create a ServiceAccount
+  create: true
+  # -- Name of the ServiceAccount. Generated from the release name when empty.
+  name: ""
+  # -- Annotations of the ServiceAccount
+  annotations: {}
+
+# -- Pod security context. The image runs JMeter as UID and GID 10001.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container security context. JMeter writes only to `/work`, `/tmp` and `/results`, which are volumes.
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
