@@ -1,0 +1,119 @@
+{{- if .Values.controller.enabled }}
+{{/* A new Job per revision, so every install and upgrade runs the plan once; Helm removes the previous Job. */}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-controller-r%d" (include "jmeter.fullname" . | trunc 40 | trimSuffix "-") (int .Release.Revision) }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+    app.kubernetes.io/component: controller
+spec:
+  backoffLimit: {{ .Values.controller.backoffLimit }}
+  {{- with .Values.controller.activeDeadlineSeconds }}
+  activeDeadlineSeconds: {{ . }}
+  {{- end }}
+  {{- with .Values.controller.ttlSecondsAfterFinished }}
+  ttlSecondsAfterFinished: {{ . }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "jmeter.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: controller
+        {{- with .Values.controller.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.controller.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "jmeter.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: jmeter
+          image: {{ include "jmeter.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Each run writes to its own directory, so results of earlier runs are kept.
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              out="/results/$(date -u +%Y%m%d-%H%M%S)-r{{ .Release.Revision }}"
+              mkdir -p "$out"
+              echo "Results: $out"
+              exec jmeter "$@" -l "$out/results.jtl" -j "$out/jmeter.log"{{ if .Values.controller.report }} -e -o "$out/report"{{ end }}
+            - jmeter
+          args:
+            - -n
+            - -t
+            - {{ printf "/plan/%s" .Values.testPlan.file | quote }}
+            - -R
+            - {{ include "jmeter.remoteHosts" . | quote }}
+            # The servers send results back to this address.
+            - -Djava.rmi.server.hostname=$(POD_IP)
+            - {{ printf "-Jclient.tries=%d" (int .Values.controller.connectTries) | quote }}
+            - {{ printf "-Jclient.retries_delay=%d" (mul (int .Values.controller.connectRetryDelaySeconds) 1000) | quote }}
+            {{- range $name, $value := .Values.testPlan.properties }}
+            - {{ printf "-G%s=%v" $name $value | quote }}
+            {{- end }}
+            {{- range .Values.controller.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            {{- include "jmeter.podIPEnv" . | nindent 12 }}
+            {{- with .Values.controller.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            # The two ports after client.rmi.localport (60000 in the image), where servers send results.
+            - name: rmi-results
+              containerPort: 60001
+              protocol: TCP
+            - name: rmi-threads
+              containerPort: 60002
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.controller.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            {{- include "jmeter.scratchMounts" . | nindent 12 }}
+            - name: plan
+              mountPath: /plan
+              readOnly: true
+            - name: results
+              mountPath: /results
+      volumes:
+        {{- include "jmeter.scratchVolumes" . | nindent 8 }}
+        - name: plan
+          configMap:
+            name: {{ include "jmeter.planConfigMap" . }}
+        - name: results
+          {{- if .Values.results.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "jmeter.resultsClaim" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.controller.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.controller.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.controller.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

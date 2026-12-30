@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: jmeter image issues
+    url: https://github.com/Think-Cube/docker-jmeter/issues
+    about: Problems in the container image rather than in this chart
+  - name: JMeter user list
+    url: https://jmeter.apache.org/mail2.html
+    about: Questions about writing JMeter test plans

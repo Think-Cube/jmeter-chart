@@ -1,0 +1,32 @@
+# A plan passed inline with a data file and properties sent to the servers, one server,
+# no report and no volume.
+testPlan:
+  properties:
+    threads: 1
+    loops: 3
+  extraFiles:
+    users.csv: |
+      name
+      alice
+      bob
+server:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 768Mi
+controller:
+  report: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 768Mi
+results:
+  persistence:
+    enabled: false
+networkPolicy:
+  enabled: false

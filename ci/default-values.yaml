@@ -1,0 +1,15 @@
+# The default setup: the sample plan on two servers, results on a volume, network policies on.
+server:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 768Mi
+controller:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 768Mi

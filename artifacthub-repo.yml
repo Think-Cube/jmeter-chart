@@ -1,0 +1,6 @@
+# Artifact Hub metadata for the OCI repository ghcr.io/think-cube/charts/jmeter.
+# https://artifacthub.io/docs/topics/repositories/helm-charts/
+repositoryID: 12b4b1ae-f57b-4ee9-9b0f-02de85153fe9
+owners:
+  - name: think-cube
+    email: contact@thinkcube.dev

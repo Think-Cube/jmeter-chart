@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ printf "%s-test" (include "jmeter.fullname" . | trunc 58 | trimSuffix "-") }}
+  labels:
+    {{- include "jmeter.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: {{ include "jmeter.serviceAccountName" . }}
+  automountServiceAccountToken: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  containers:
+    - name: distributed
+      image: {{ include "jmeter.image" . }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      env:
+        {{- include "jmeter.podIPEnv" . | nindent 8 }}
+        - name: SERVERS
+          value: {{ .Values.server.replicaCount | quote }}
+      # Every server runs the sample plan of 2 users x 5 loops, so all 10 samples per server must succeed.
+      command:
+        - sh
+        - -c
+        - |
+          set -eu
+          jmeter -n -t /test/sample.jmx -R "$1" -Djava.rmi.server.hostname="$POD_IP" \
+            -Jclient.tries=30 -Jclient.retries_delay=5000 -l /tmp/results.jtl -j /tmp/jmeter.log
+          ok=$(awk -F, 'NR > 1 && $8 == "true"' /tmp/results.jtl | wc -l)
+          echo "Successful samples: $ok of $((SERVERS * 10))"
+          [ "$ok" -eq $((SERVERS * 10)) ]
+        - test
+        - {{ include "jmeter.remoteHosts" . | quote }}
+      resources:
+        {{- toYaml .Values.controller.resources | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      volumeMounts:
+        {{- include "jmeter.scratchMounts" . | nindent 8 }}
+        - name: test
+          mountPath: /test
+          readOnly: true
+  volumes:
+    {{- include "jmeter.scratchVolumes" . | nindent 4 }}
+    - name: test
+      configMap:
+        name: {{ printf "%s-test" (include "jmeter.fullname" . | trunc 58 | trimSuffix "-") }}

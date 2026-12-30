@@ -1,0 +1,11 @@
+{{/* The sample plan for helm test, separate from the plan the release runs. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-test" (include "jmeter.fullname" . | trunc 58 | trimSuffix "-") }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+data:
+  sample.jmx: |
+    {{- .Files.Get "files/sample.jmx" | nindent 4 }}

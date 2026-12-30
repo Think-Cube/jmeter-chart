@@ -1,0 +1,22 @@
+{{/* Headless, so that every server has its own DNS name for the controller's -R list. */}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "jmeter.serverName" . }}
+  labels:
+    {{- include "jmeter.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  clusterIP: None
+  selector:
+    {{- include "jmeter.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  ports:
+    - name: rmi-registry
+      port: 1099
+      targetPort: rmi-registry
+      protocol: TCP
+    - name: rmi-objects
+      port: 50000
+      targetPort: rmi-objects
+      protocol: TCP
